@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
     cat <<'HELP'
-Usage: ./deploy.sh [--ca-cert PATH --cert PATH --key PATH | --insecure]
+Usage: ./deploy.sh [--include-server] [--ca-cert PATH --cert PATH --key PATH | --insecure]
 
 Deploy client code over SSH. Provision certificates separately on EACH edge node;
 paths below refer to files already on that node. Never share a client private key.
@@ -11,6 +11,7 @@ paths below refer to files already on that node. Never share a client private ke
   --cert PATH      This node's client certificate (default: FL_CLIENT_CERT)
   --key PATH       This node's private key (default: FL_CLIENT_KEY)
   --insecure       Explicit plaintext opt-in for local development only
+  --include-server Also sync to PCUBUNTU_HOST (or set DEPLOY_SERVER=1)
 
 Example (use the same remote paths with a distinct identity on each node):
   ./deploy.sh --ca-cert /etc/fedpdm/ca.pem \
@@ -28,6 +29,7 @@ ca_cert=${FL_CA_CERT:-}
 client_cert=${FL_CLIENT_CERT:-}
 client_key=${FL_CLIENT_KEY:-}
 insecure=false
+deploy_server=${DEPLOY_SERVER:-0}
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --ca-cert|--cert|--key)
@@ -39,6 +41,7 @@ while [[ $# -gt 0 ]]; do
             esac
             shift 2 ;;
         --insecure) insecure=true; shift ;;
+        --include-server) deploy_server=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
     esac
@@ -56,14 +59,38 @@ else
     transport=(--ca-cert "$ca_cert" --cert "$client_cert" --key "$client_key")
 fi
 
-for target in eldemaster@192.168.1.147 eldemaster@192.168.1.115; do
+RPI1_HOST="${RPI1_HOST:-eldemaster@100.81.53.84}"
+RPI2_HOST="${RPI2_HOST:-eldemaster@100.117.114.55}"
+PCUBUNTU_HOST="${PCUBUNTU_HOST:-eldemaster@100.90.243.105}"
+SERVER_REMOTE_DIR="${SERVER_REMOTE_DIR:-~/fedpdm/}"
+RSYNC_SECURITY_ARGS=(
+    --no-links
+    --exclude '.git'
+    --exclude '.agent-office'
+    --exclude '.agents'
+    --exclude '.codex'
+    --exclude '.aws'
+    --exclude 'results'
+    --exclude 'venv'
+    --exclude '.venv'
+    --exclude '__pycache__'
+    --exclude '*.pem'
+    --exclude '*.key'
+    --exclude '*.crt'
+    --exclude '*.p12'
+    --exclude '*.pfx'
+)
+
+for target in "${RPI1_HOST}" "${RPI2_HOST}"; do
     echo "Deploying to $target..."
     # Do not copy symlinks, development environments, or conventional key/cert files.
-    rsync -rtvz --exclude '.git' --exclude '.agent-office' --exclude '.agents' \
-        --exclude '.codex' --exclude '.aws' --exclude 'results' --exclude 'venv' \
-        --exclude '.venv' --exclude '__pycache__' --exclude '*.pem' --exclude '*.key' \
-        --exclude '*.crt' --exclude '*.p12' --exclude '*.pfx' ./ "$target:~/fedpdm_client/"
+    rsync -rtvz "${RSYNC_SECURITY_ARGS[@]}" ./ "$target:~/fedpdm_client/"
 done
+
+if [[ "${deploy_server}" == 1 ]]; then
+    echo "Deploying server to ${PCUBUNTU_HOST}..."
+    rsync -rtvz "${RSYNC_SECURITY_ARGS[@]}" ./ "${PCUBUNTU_HOST}:${SERVER_REMOTE_DIR}"
+fi
 printf 'Deployment complete. Client launch options (set CLIENT_ID and FL_SERVER):\n  python3 client.py'
 printf ' %q' "${transport[@]}"
 printf '\n'
