@@ -1,0 +1,29 @@
+{
+  "device": "edgedataspace2",
+  "system": "Linux-6.18.34+rpt-rpi-v8-aarch64-with-glibc2.41",
+  "processor": "",
+  "python": "3.13.5",
+  "pytorch": "2.14.0+cpu",
+  "dataset": "FD002",
+  "partition": "regime",
+  "client": 1,
+  "client_engines": 260,
+  "training_windows": 25379,
+  "rounds": 5,
+  "local_epochs": 2,
+  "model": "CNN",
+  "train_seconds_per_round": [
+    30.046744629740715,
+    29.21196550410241,
+    26.788008153438568,
+    28.245932386256754,
+    26.850745377130806
+  ],
+  "train_seconds_mean": 28.22867921013385,
+  "train_seconds_std": 1.4358574284810623,
+  "peak_process_rss_bytes": 477093888,
+  "model_tensor_bytes": 89092,
+  "communication_tensor_payload_bytes_per_round": 178184,
+  "communication_definition": "model parameters downlink plus updated parameters uplink; excludes gRPC/TLS framing; payload is measured from tensor dtypes/shapes",
+  "mTLS": false
+}

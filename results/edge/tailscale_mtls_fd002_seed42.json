@@ -1,0 +1,439 @@
+{
+  "metrics_centralized": {
+    "model_rmse": [
+      [
+        0,
+        85.29193878173828
+      ],
+      [
+        1,
+        68.50064849853516
+      ],
+      [
+        2,
+        43.582759857177734
+      ],
+      [
+        3,
+        33.15177917480469
+      ],
+      [
+        4,
+        24.005353927612305
+      ],
+      [
+        5,
+        28.586137771606445
+      ]
+    ],
+    "baseline_rmse": [
+      [
+        0,
+        43.513999938964844
+      ],
+      [
+        1,
+        43.513999938964844
+      ],
+      [
+        2,
+        43.513999938964844
+      ],
+      [
+        3,
+        43.513999938964844
+      ],
+      [
+        4,
+        43.513999938964844
+      ],
+      [
+        5,
+        43.513999938964844
+      ]
+    ],
+    "nasa_score": [
+      [
+        0,
+        1139425.5156542314
+      ],
+      [
+        1,
+        237381.42417089685
+      ],
+      [
+        2,
+        15216.590018969673
+      ],
+      [
+        3,
+        8790.544802243467
+      ],
+      [
+        4,
+        3330.971366264098
+      ],
+      [
+        5,
+        4200.411898134782
+      ]
+    ]
+  },
+  "metrics_distributed_fit": {
+    "train_time_s": [
+      [
+        1,
+        16.36643303746034
+      ],
+      [
+        2,
+        16.121922097790325
+      ],
+      [
+        3,
+        16.108823182199547
+      ],
+      [
+        4,
+        16.0589292650005
+      ],
+      [
+        5,
+        16.210795092807068
+      ]
+    ],
+    "peak_rss_mb": [
+      [
+        1,
+        561.3652098534457
+      ],
+      [
+        2,
+        599.7957305893358
+      ],
+      [
+        3,
+        600.5277655129405
+      ],
+      [
+        4,
+        600.9293196133458
+      ],
+      [
+        5,
+        600.9293196133458
+      ]
+    ],
+    "tls_enabled": [
+      [
+        1,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        3,
+        true
+      ],
+      [
+        4,
+        true
+      ],
+      [
+        5,
+        true
+      ]
+    ],
+    "mtls_enabled": [
+      [
+        1,
+        true
+      ],
+      [
+        2,
+        true
+      ],
+      [
+        3,
+        true
+      ],
+      [
+        4,
+        true
+      ],
+      [
+        5,
+        true
+      ]
+    ],
+    "dp_clip": [
+      [
+        1,
+        5.0
+      ],
+      [
+        2,
+        5.0
+      ],
+      [
+        3,
+        5.0
+      ],
+      [
+        4,
+        5.0
+      ],
+      [
+        5,
+        5.0
+      ]
+    ],
+    "dp_noise_mult": [
+      [
+        1,
+        0.0
+      ],
+      [
+        2,
+        0.0
+      ],
+      [
+        3,
+        0.0
+      ],
+      [
+        4,
+        0.0
+      ],
+      [
+        5,
+        0.0
+      ]
+    ]
+  },
+  "metrics_distributed": {
+    "val_rmse": [
+      [
+        1,
+        72.1897569258727
+      ],
+      [
+        2,
+        44.745055687301154
+      ],
+      [
+        3,
+        32.1583972162577
+      ],
+      [
+        4,
+        24.596499945165412
+      ],
+      [
+        5,
+        29.77814241348644
+      ]
+    ]
+  },
+  "client_security": [
+    {
+      "round": 1,
+      "client_id": "678b36e1b645491f955eec11756b3a9c",
+      "num_examples": 25025,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 1,
+      "client_id": "60d19ebcaa1a41d2a874ec461f21726f",
+      "num_examples": 16666,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 2,
+      "client_id": "678b36e1b645491f955eec11756b3a9c",
+      "num_examples": 25025,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 2,
+      "client_id": "60d19ebcaa1a41d2a874ec461f21726f",
+      "num_examples": 16666,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 3,
+      "client_id": "678b36e1b645491f955eec11756b3a9c",
+      "num_examples": 25025,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 3,
+      "client_id": "60d19ebcaa1a41d2a874ec461f21726f",
+      "num_examples": 16666,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 4,
+      "client_id": "678b36e1b645491f955eec11756b3a9c",
+      "num_examples": 25025,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 4,
+      "client_id": "60d19ebcaa1a41d2a874ec461f21726f",
+      "num_examples": 16666,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 5,
+      "client_id": "678b36e1b645491f955eec11756b3a9c",
+      "num_examples": 25025,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    },
+    {
+      "round": 5,
+      "client_id": "60d19ebcaa1a41d2a874ec461f21726f",
+      "num_examples": 16666,
+      "tls_enabled": true,
+      "mtls_enabled": true,
+      "dp_clip": 5.0,
+      "dp_noise_mult": 0.0
+    }
+  ],
+  "config": {
+    "seed": 42,
+    "rounds": 5,
+    "mu": 0.0,
+    "local_epochs": 2,
+    "tls_enabled": true,
+    "mtls_enabled": true,
+    "dp_clip": 5.0,
+    "dp_noise_mult": 0.0
+  },
+  "run": {
+    "dataset": "FD002",
+    "loss_fn": "asymmetric",
+    "round_wall_time_s": [
+      18.024,
+      17.988,
+      17.949,
+      17.949,
+      17.975
+    ],
+    "round_wall_time_definition": "Elapsed between receipt of Flower fit configuration and distributed evaluation aggregation log events.",
+    "negative_mtls": {
+      "probe": "TLS 1.2 with trusted server CA and no client certificate",
+      "result": "rejected",
+      "server_reason": "PEER_DID_NOT_RETURN_A_CERTIFICATE"
+    },
+    "client1_fit": [
+      {
+        "round": 1,
+        "train_time_s": 14.43,
+        "peak_rss_mb": 538.8
+      },
+      {
+        "round": 2,
+        "train_time_s": 13.85,
+        "peak_rss_mb": 569.6
+      },
+      {
+        "round": 3,
+        "train_time_s": 13.88,
+        "peak_rss_mb": 570.3
+      },
+      {
+        "round": 4,
+        "train_time_s": 13.75,
+        "peak_rss_mb": 570.8
+      },
+      {
+        "round": 5,
+        "train_time_s": 14.11,
+        "peak_rss_mb": 570.8
+      }
+    ],
+    "client2_fit": [
+      {
+        "round": 1,
+        "train_time_s": 17.65,
+        "peak_rss_mb": 575.9
+      },
+      {
+        "round": 2,
+        "train_time_s": 17.64,
+        "peak_rss_mb": 619.9
+      },
+      {
+        "round": 3,
+        "train_time_s": 17.59,
+        "peak_rss_mb": 620.7
+      },
+      {
+        "round": 4,
+        "train_time_s": 17.6,
+        "peak_rss_mb": 621.0
+      },
+      {
+        "round": 5,
+        "train_time_s": 17.61,
+        "peak_rss_mb": 621.0
+      }
+    ],
+    "date_utc": "2026-12-01",
+    "code_revision": "6bfa222ec03fb1d3d34108c656b58ad2176beb8a",
+    "topology": {
+      "network": "Tailscale",
+      "port": 8081,
+      "coordinator": {
+        "node": "pcubuntu",
+        "os": "Linux",
+        "architecture": "x86_64",
+        "pytorch": "2.14.0+cu130"
+      },
+      "client1": {
+        "node": "rpi",
+        "os": "Linux",
+        "architecture": "aarch64",
+        "pytorch": "2.14.0+cpu"
+      },
+      "client2": {
+        "node": "rpi2",
+        "os": "Linux",
+        "architecture": "aarch64",
+        "pytorch": "2.14.0+cpu"
+      }
+    },
+    "flower": "1.37.0",
+    "flower_run_wall_time_s": 108.59
+  }
+}
