@@ -45,12 +45,14 @@ class VehicleEdgeCheckpoint:
     c_i: dict[str, torch.Tensor]
     local_stats: LocalStats | None = None
     local_training_budget: int = 0
+    personal_weights: dict[str, torch.Tensor] | None = None
 
     def state_dict(self) -> dict:
         return {"vehicle_id": self.vehicle_id,
                 "last_synced_round": int(self.last_synced_round),
                 "model_weights": _clone_state(self.model_weights),
                 "c_i": _clone_state(self.c_i),
+                "personal_weights": _clone_state(self.personal_weights) if self.personal_weights is not None else None,
                 "local_stats": _stats_to_dict(self.local_stats),
                 "local_training_budget": int(self.local_training_budget),
                 "raw_sensor_arrays": 0}
@@ -65,7 +67,8 @@ class VehicleEdgeCheckpoint:
         return cls(payload["vehicle_id"], int(payload["last_synced_round"]),
                    _clone_state(payload["model_weights"]), _clone_state(payload["c_i"]),
                    _stats_from_dict(payload.get("local_stats")),
-                   int(payload.get("local_training_budget", 0)))
+                   int(payload.get("local_training_budget", 0)),
+                   _clone_state(payload["personal_weights"]) if payload.get("personal_weights") is not None else None)
 
     @classmethod
     def load(cls, path: str | Path) -> "VehicleEdgeCheckpoint":
@@ -86,9 +89,13 @@ class ServiceBayCoordinator:
     """Stateful FedAvgM/SCAFFOLD coordinator accepting sparse check-ins."""
 
     def __init__(self, initial_weights: Mapping[str, torch.Tensor], *, beta: float = 0.9,
-                 gamma: float = 0.5, scaffold: bool = False):
+                 gamma: float = 0.5, scaffold: bool = False, server_lr: float = 1.0,
+                 async_stale_base: bool = False):
         if not 0 <= beta < 1:
             raise ValueError("beta must be in [0, 1)")
+        if server_lr <= 0:
+            raise ValueError("server_lr must be positive")
+        self.server_lr, self.async_stale_base = float(server_lr), bool(async_stale_base)
         self.global_weights = _clone_state(initial_weights)
         self.beta, self.gamma, self.scaffold = float(beta), float(gamma), bool(scaffold)
         self.momentum = {key: torch.zeros_like(value, dtype=torch.float32)
@@ -107,17 +114,20 @@ class ServiceBayCoordinator:
         total = sum(weights)
         if total <= 0:
             raise ValueError("updates must have positive total sample weight")
-        # Apply the update produced since the vehicle's own last sync point to
-        # today's server model. Subtracting today's global weights here would
-        # count all intervening server movement as a client update.
-        delta = {key: sum((trained[key].detach().cpu().float() - checkpoint.model_weights[key].float()) *
-                          (weight / total)
+        # Default visits train from the current global model. An asynchronous
+        # caller may explicitly supply updates trained from the saved checkpoint.
+        delta = {key: sum((trained[key].detach().cpu().float() -
+                           (checkpoint.model_weights[key] if self.async_stale_base
+                            else self.global_weights[key]).float()) * (weight / total)
                           for (checkpoint, trained, _), weight in zip(updates, weights))
                  for key in self.global_weights}
         for key in self.global_weights:
-            self.momentum[key] = self.beta * self.momentum[key] + delta[key]
-            step = self.momentum[key] if use_momentum else delta[key]
-            self.global_weights[key] = (self.global_weights[key].float() + step).to(
+            if use_momentum:
+                self.momentum[key] = self.beta * self.momentum[key] + (1 - self.beta) * delta[key]
+                step = self.momentum[key]
+            else:
+                step = delta[key]
+            self.global_weights[key] = (self.global_weights[key].float() + self.server_lr * step).to(
                 dtype=self.global_weights[key].dtype)
         return {"participants": len(updates),
                 "average_tau": float(np.average([max(0, self.round - item[0].last_synced_round)
@@ -125,18 +135,11 @@ class ServiceBayCoordinator:
                 "total_weight": float(total)}
 
     def update_scaffold(self, checkpoint: VehicleEdgeCheckpoint,
-                        old_weights: Mapping[str, torch.Tensor],
-                        new_weights: Mapping[str, torch.Tensor], *, local_steps: int,
-                        learning_rate: float) -> None:
-        """Update persistent c_i using the standard SCAFFOLD client delta rule."""
-        if local_steps <= 0 or learning_rate <= 0:
-            raise ValueError("local_steps and learning_rate must be positive")
-        old_ci = checkpoint.c_i
-        new_ci = {}
-        for key in self.global_weights:
-            change = (old_weights[key].float() - new_weights[key].float()) / (local_steps * learning_rate)
-            new_ci[key] = old_ci[key].float() - self.global_c[key] + change
-        checkpoint.c_i = new_ci
+                        gradients: Mapping[str, torch.Tensor]) -> None:
+        """Option I: persist the mean local objective gradient at the global point."""
+        if gradients.keys() != self.global_c.keys():
+            raise ValueError("control gradients must match the model parameters")
+        checkpoint.c_i = _clone_state(gradients)
 
     def refresh_global_control(self, checkpoints: Sequence[VehicleEdgeCheckpoint]) -> None:
         """Recompute the fleet mean control variate after a check-in cycle."""

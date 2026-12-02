@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -37,6 +38,13 @@ class ServiceBayPrimitiveTests(unittest.TestCase):
         self.assertNotIn("sensor_rows", payload)
         self.assertTrue(torch.equal(loaded.model_weights["fc2.weight"], model["fc2.weight"]))
         np.testing.assert_array_equal(loaded.local_stats.mean, stats.mean)
+        self.assertIsNone(loaded.personal_weights)
+        payload.pop("personal_weights")
+        self.assertIsNone(VehicleEdgeCheckpoint.from_state_dict(payload).personal_weights)
+        checkpoint.personal_weights = {k: v.clone() + 1 for k, v in model.items()}
+        restored = VehicleEdgeCheckpoint.from_state_dict(checkpoint.state_dict())
+        self.assertTrue(torch.equal(restored.personal_weights["fc2.weight"], checkpoint.personal_weights["fc2.weight"]))
+        self.assertTrue(torch.equal(restored.model_weights["fc2.weight"], model["fc2.weight"]))
 
     def test_staleness_weight_monotonicity(self):
         weights = [staleness_weight(100, tau) for tau in (0, 1, 3)]
@@ -45,29 +53,65 @@ class ServiceBayPrimitiveTests(unittest.TestCase):
 
     def test_fedavgm_and_scaffold_updates(self):
         start = {"w": torch.tensor([1.0])}
+        cp = VehicleEdgeCheckpoint("v", 0, {"w": torch.tensor([-5.0])}, {"w": torch.zeros(1)})
         coordinator = ServiceBayCoordinator(start, beta=0.9)
-        cp = VehicleEdgeCheckpoint("v", 0, {"w": start["w"].clone()},
-                                   {"w": torch.tensor([0.0])})
-        coordinator.round = 1
-        coordinator.aggregate([(cp, {"w": torch.tensor([3.0])}, 1)])
-        self.assertAlmostEqual(coordinator.global_weights["w"].item(), 3.0)
-        stale = VehicleEdgeCheckpoint("old", 0, {"w": torch.tensor([1.0])},
-                                      {"w": torch.tensor([0.0])})
         coordinator.round = 3
-        coordinator.global_weights["w"] = torch.tensor([5.0])
-        coordinator.momentum["w"] = torch.tensor([0.0])
-        coordinator.aggregate([(stale, {"w": torch.tensor([3.0])}, 1)])
-        self.assertAlmostEqual(coordinator.global_weights["w"].item(), 7.0)
-        cp2 = VehicleEdgeCheckpoint("v", 0, {"w": torch.tensor([1.0])},
-                                    {"w": torch.tensor([0.0])})
-        coord2 = ServiceBayCoordinator({"w": torch.tensor([1.0])}, scaffold=True)
-        coord2.update_scaffold(cp2, {"w": torch.tensor([1.0])},
-                              {"w": torch.tensor([0.7])}, local_steps=3, learning_rate=0.1)
-        self.assertAlmostEqual(cp2.c_i["w"].item(), 1.0)
-        untouched = VehicleEdgeCheckpoint("other", 0, {"w": torch.tensor([1.0])},
-                                          {"w": torch.tensor([0.0])})
-        coord2.refresh_global_control([cp2, untouched])
-        self.assertAlmostEqual(coord2.global_c["w"].item(), 0.5)
+        coordinator.aggregate([(cp, {"w": torch.tensor([3.0])}, 1)])
+        self.assertAlmostEqual(coordinator.global_weights["w"].item(), 1.2, places=6)
+        coordinator.aggregate([(cp, {"w": torch.tensor([3.2])}, 1)])
+        self.assertAlmostEqual(coordinator.global_weights["w"].item(), 1.58, places=6)
+        stale = ServiceBayCoordinator(start, beta=0.9, async_stale_base=True)
+        stale.aggregate([(cp, {"w": torch.tensor([-3.0])}, 1)])
+        self.assertAlmostEqual(stale.global_weights["w"].item(), 1.2, places=6)
+        scaled = ServiceBayCoordinator(start, beta=0.9, server_lr=0.5)
+        scaled.aggregate([(cp, {"w": torch.tensor([3.0])}, 1)])
+        self.assertAlmostEqual(scaled.global_weights["w"].item(), 1.1, places=6)
+        coordinator.update_scaffold(cp, {"w": torch.tensor([2.0])})
+        other = VehicleEdgeCheckpoint("other", 0, start, {"w": torch.zeros(1)})
+        coordinator.refresh_global_control([cp, other])
+        self.assertAlmostEqual(coordinator.global_c["w"].item(), 1.0)
+
+    def test_scaffold_control_is_mean_gradient_at_sync_point(self):
+        from experiments.service_bay_benchmark import _scaffold_gradient
+        torch.set_num_threads(1)
+        state = CmapssRegressor().state_dict()
+        rng = np.random.RandomState(3)
+        x = rng.uniform(0, 1, (5, SEQ_LEN, len(USEFUL_SENSORS))).astype(np.float32)
+        y = np.arange(5, dtype=np.float32)
+        batched = _scaffold_gradient(state, x, y, batch_size=2)
+        full = _scaffold_gradient(state, x, y, batch_size=5)
+        for name in full:
+            self.assertTrue(torch.allclose(batched[name], full[name], atol=1e-5, rtol=1e-4), name)
+            self.assertTrue(torch.isfinite(batched[name]).all(), name)
+
+    def test_scaffold_multiround_reduces_loss(self):
+        from experiments.service_bay_benchmark import _metric, _predict, _run_federated, _train
+        torch.set_num_threads(1)
+        torch.manual_seed(7)
+        initial = CmapssRegressor().state_dict()
+        rng = np.random.RandomState(7)
+        clients = []
+        for i in range(3):
+            x = rng.uniform(0, 1, (24, SEQ_LEN, len(USEFUL_SENSORS))).astype(np.float32)
+            y = np.full(24, 28 + 2 * i, dtype=np.float32)
+            clients.append({"id": i, "train_x": x, "train_y": y, "val_x": x,
+                            "val_y": y, "n": len(y)})
+        test_x = np.concatenate([c["val_x"] for c in clients])
+        test_y = np.concatenate([c["val_y"] for c in clients])
+        schedule = [[cycle % len(clients)] for cycle in range(20)]
+        local_preds = []
+        for c in clients:
+            visits = schedule.count([c["id"]])
+            local = _train(initial, c["train_x"], c["train_y"], seed=7 + c["id"],
+                           epochs=3 * visits, lr=1e-3, batch_size=24, cosine=True)
+            local_preds.append(_predict(local, test_x))
+        local_rmse = _metric(test_y, np.mean(local_preds, axis=0))["rmse"]
+        result = _run_federated(clients, test_x, test_y, seed=7, cycles=20, participation=1 / 3,
+                                method="scaffold_service_bay", initial=initial,
+                                local_epochs=3, batch_size=24, personalization_epochs=1,
+                                schedule=schedule)
+        self.assertLess(result["global"]["rmse"], local_rmse)
+        self.assertLess(result["global"]["rmse"], result["round_history"][0]["rmse"] * 0.75)
 
     def test_personalization_changes_private_head_only(self):
         state = CmapssRegressor().state_dict()
@@ -77,8 +121,11 @@ class ServiceBayPrimitiveTests(unittest.TestCase):
         reference = CmapssRegressor(); reference.load_state_dict(state); reference.eval()
         with torch.no_grad():
             before_loss = torch.nn.functional.mse_loss(reference(torch.as_tensor(x)), torch.as_tensor(y)).item()
-        personalized = personalize_at_service_bay(state, x, y, seed=2, epochs=2,
+        checkpoint = VehicleEdgeCheckpoint("v", 1, {k: v.clone() for k, v in state.items()},
+                                           {k: torch.zeros_like(v) for k, v in state.items()})
+        checkpoint.personal_weights = personalize_at_service_bay(checkpoint.model_weights, x, y, seed=2, epochs=2,
                                                   learning_rate=0.01, batch_size=6)
+        personalized = checkpoint.personal_weights
         reference.load_state_dict(personalized)
         with torch.no_grad():
             after_loss = torch.nn.functional.mse_loss(reference(torch.as_tensor(x)), torch.as_tensor(y)).item()
@@ -86,6 +133,7 @@ class ServiceBayPrimitiveTests(unittest.TestCase):
         self.assertLess(after_loss, before_loss)
         for key in original:
             self.assertTrue(torch.equal(state[key], original[key]), key)
+            self.assertTrue(torch.equal(checkpoint.model_weights[key], original[key]), key)
             if key.startswith("conv"):
                 self.assertTrue(torch.equal(personalized[key], original[key]), key)
 
@@ -98,8 +146,48 @@ class ServiceBayPrimitiveTests(unittest.TestCase):
         updated = _train(state, x, y, seed=3, epochs=1, lr=1e-3, batch_size=4)
         self.assertTrue(all(torch.isfinite(value).all() for value in updated.values()))
 
+    def test_visit_keeps_private_weights_out_of_aggregation_and_sync(self):
+        from experiments.service_bay_benchmark import _metric, _predict, _run_federated
+        torch.manual_seed(7)
+        initial = CmapssRegressor().state_dict()
+        x = np.random.RandomState(7).uniform(
+            0, 1, (8, SEQ_LEN, len(USEFUL_SENSORS))).astype(np.float32)
+        y = np.linspace(20, 40, len(x), dtype=np.float32)
+        clients = [{"id": i, "train_x": x, "train_y": y, "val_x": x, "val_y": y,
+                    "n": len(y)} for i in range(2)]
+        args = dict(seed=7, cycles=2, participation=0.5, initial=initial, local_epochs=3,
+                    batch_size=8, personalization_epochs=2, schedule=[[0], [0]])
+        baseline = _run_federated(clients, x, y, method="fedavgm_staleness", **args)
+        saved = {}
+
+        def capture(*args, **kwargs):
+            checkpoint = VehicleEdgeCheckpoint(*args, **kwargs)
+            saved[checkpoint.vehicle_id] = checkpoint
+            return checkpoint
+
+        with patch("experiments.service_bay_benchmark.VehicleEdgeCheckpoint", side_effect=capture):
+            personalized = _run_federated(clients, x, y, method="fedavgm_personalized", **args)
+        self.assertEqual(personalized["round_history"], baseline["round_history"])
+        visited, unvisited = saved[0], saved[1]
+        self.assertFalse(torch.equal(visited.model_weights["fc2.weight"], visited.personal_weights["fc2.weight"]))
+        self.assertEqual(_metric(y, _predict(visited.model_weights, x))["rmse"], baseline["global"]["rmse"])
+        self.assertIsNone(unvisited.personal_weights)
+        scores = personalized["personalized_customer_validation"]["per_customer"]
+        self.assertEqual(scores[0], _metric(y, _predict(visited.personal_weights, x)))
+        self.assertEqual(scores[1], _metric(y, _predict(unvisited.model_weights, x)))
+
 
 class ServiceBayScheduleTests(unittest.TestCase):
+    def test_training_and_validation_vehicles_are_disjoint_and_eligible(self):
+        from experiments.service_bay_benchmark import _split_client_units
+        splits = _split_client_units({0: [1, 2, 3], 1: [4, 5, 6]}, {1, 2, 4, 5, 6}, seed=7)
+        for (train, validation), expected in zip(splits.values(), ({1, 2}, {4, 5, 6})):
+            self.assertTrue(train and validation)
+            self.assertFalse(set(train) & set(validation))
+            self.assertEqual(set(train) | set(validation), expected)
+        with self.assertRaisesRegex(ValueError, "at least two vehicles"):
+            _split_client_units({0: [1, 2]}, {1}, seed=7)
+
     def test_vehicle_disjointness_and_partial_visits(self):
         from experiments.vehicle_swarm_benchmark import (VehicleProfile, assert_disjoint_partitions,
                                                          partition_vehicles)
@@ -138,6 +226,8 @@ class ServiceBayScheduleTests(unittest.TestCase):
             config = result["configurations"][0]
             run = config["per_seed"][0]
             self.assertEqual(run["methods"]["fedavgm_staleness"]["visits"][0]["raw_sensor_rows_uploaded"], 0)
+            self.assertEqual(result["training"]["batch_size"], 256)
+            self.assertEqual(run["normalization"]["fit_on"], "training_vehicles_only")
             budget = run["training_budget"]
             self.assertEqual(budget["federated_total_training_windows"],
                              budget["matched_local_only_total_training_windows"])

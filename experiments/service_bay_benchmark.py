@@ -42,6 +42,9 @@ METHODS = ("centralized_oracle", "centralized_budget_matched",
            "scaffold_service_bay", "fedavgm_personalized", "fedavgm_asym_personalized")
 FEDERATED_METHODS = ("fedavg_intermittent", "fedavgm_staleness", "scaffold_service_bay",
                      "fedavgm_personalized", "fedavgm_asym_personalized")
+# A shorter memory lets the EMA follow client updates within 20 sparse cycles.
+MOMENTUM_BETA = 0.3
+SCAFFOLD_CONTROL_CORRECTION = 0.001
 
 
 def _metric(y: np.ndarray, pred: np.ndarray) -> dict:
@@ -72,51 +75,53 @@ def _train(state, x, y, *, seed, epochs, lr, loss=None, batch_size=64, cosine=Fa
     # too. (batch, 1) labels would broadcast MSE to a batch-by-batch matrix.
     loader = make_loader(x, np.asarray(y, dtype=np.float32).reshape(-1),
                          batch_size=batch_size, seed=seed)
-    optimizer = (torch.optim.SGD(model.parameters(), lr=lr) if client_control is not None
-                 else torch.optim.Adam(model.parameters(), lr=lr))
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    criterion = loss or torch.nn.MSELoss()
+    corrections = [
+        (parameter, (server_control[name] - client_control[name]).to(parameter))
+        for name, parameter in model.named_parameters()
+    ] if client_control is not None else []
     model.train()
     examples_seen = 0
     for epoch in range(epochs):
         if cosine:
             for group in optimizer.param_groups:
                 group["lr"] = local_cosine_learning_rate(lr, epoch, epochs)
-        if client_control is None:
-            criterion = loss or torch.nn.MSELoss()
-            for bx, by in loader:
-                if max_examples is not None:
-                    remaining = max_examples - examples_seen
-                    if remaining <= 0:
-                        break
-                    if len(bx) > remaining:
-                        bx, by = bx[:remaining], by[:remaining]
-                bx, by = bx.to(device), by.to(device)
-                optimizer.zero_grad()
-                criterion(model(bx), by).backward()
-                optimizer.step()
-                examples_seen += len(bx)
-        else:
-            criterion = loss or torch.nn.MSELoss()
-            model.train()
-            for bx, by in loader:
-                if max_examples is not None:
-                    remaining = max_examples - examples_seen
-                    if remaining <= 0:
-                        break
-                    if len(bx) > remaining:
-                        bx, by = bx[:remaining], by[:remaining]
-                bx, by = bx.to(device), by.to(device)
-                optimizer.zero_grad()
-                criterion(model(bx), by).backward()
-                for name, parameter in model.named_parameters():
-                    if parameter.grad is not None:
-                        parameter.grad.add_(server_control[name].to(parameter) - client_control[name].to(parameter))
-                # Raw-RUL MSE can produce very large gradients. Sparse service
-                # visits may contain several minibatches; clip the corrected
-                # SCAFFOLD step so small smoke/test batches remain stable.
-                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
-                optimizer.step()
-                examples_seen += len(bx)
+        for bx, by in loader:
+            if max_examples is not None:
+                remaining = max_examples - examples_seen
+                if remaining <= 0:
+                    break
+                if len(bx) > remaining:
+                    bx, by = bx[:remaining], by[:remaining]
+            bx, by = bx.to(device), by.to(device)
+            optimizer.zero_grad()
+            criterion(model(bx), by).backward()
+            for parameter, correction in corrections:
+                if parameter.grad is not None:
+                    parameter.grad.add_(correction, alpha=SCAFFOLD_CONTROL_CORRECTION)
+            optimizer.step()
+            examples_seen += len(bx)
     return _clone(model.state_dict())
+
+
+def _scaffold_gradient(state, x, y, *, batch_size, device="cpu"):
+    """Sample-weighted mean gradient of the local objective at the sync point."""
+    model = CmapssRegressor(); model.load_state_dict(state); model.to(device); model.eval()
+    loader = make_loader(x, np.asarray(y, dtype=np.float32).reshape(-1),
+                         batch_size=batch_size, seed=0)
+    gradients = {name: torch.zeros_like(p) for name, p in model.named_parameters()}
+    count = 0
+    for bx, by in loader:
+        bx, by = bx.to(device), by.to(device)
+        model.zero_grad()
+        torch.nn.functional.mse_loss(model(bx), by).backward()
+        for name, parameter in model.named_parameters():
+            gradients[name].add_(parameter.grad, alpha=len(bx))
+        count += len(bx)
+    if not count:
+        raise ValueError("SCAFFOLD requires training windows")
+    return {name: value / count for name, value in gradients.items()}
 
 
 def _unit_windows(frame) -> dict:
@@ -134,20 +139,27 @@ def _official_test(frame, ruls):
     return np.asarray(xs, np.float32), np.asarray(ys, np.float32)
 
 
-def _partition_client_data(partitions, cache, seed):
-    clients = []
+def _split_client_units(partitions, eligible_units, seed):
+    splits = {}
     for cid, units in sorted(partitions.items()):
-        order = np.asarray(sorted(units, key=str), dtype=object)
+        order = np.asarray(sorted(set(units) & eligible_units, key=str), dtype=object)
+        if len(order) < 2:
+            raise ValueError(f"client {cid} needs at least two vehicles with training windows")
         rng = np.random.RandomState(seed + 7919 * (cid + 1)); rng.shuffle(order)
         nval = max(1, round(0.2 * len(order)))
-        val_units, train_units = order[:nval].tolist(), order[nval:].tolist()
-        def join(selected):
-            pieces = [cache[u] for u in selected if len(cache[u][1])]
-            return np.concatenate([v[0] for v in pieces]), np.concatenate([v[1] for v in pieces])
+        splits[cid] = (order[nval:].tolist(), order[:nval].tolist())
+    return splits
+
+
+def _partition_client_data(splits, cache):
+    def join(selected):
+        x, y = zip(*(cache[u] for u in selected))
+        return np.concatenate(x), np.concatenate(y)
+
+    clients = []
+    for cid, (train_units, val_units) in splits.items():
         tx, ty = join(train_units); vx, vy = join(val_units)
-        if not len(ty) or not len(vy):
-            raise ValueError(f"client {cid} has no train or held-out vehicle windows")
-        clients.append({"id": cid, "units": tuple(units), "train_x": tx, "train_y": ty,
+        clients.append({"id": cid, "train_x": tx, "train_y": ty,
                         "val_x": vx, "val_y": vy, "n": len(ty)})
     return clients
 
@@ -202,7 +214,7 @@ def _run_federated(clients, test_x, test_y, *, seed, cycles, participation, meth
     scaffold = method == "scaffold_service_bay"
     personalized = method in ("fedavgm_personalized", "fedavgm_asym_personalized")
     asym = method == "fedavgm_asym_personalized"
-    coordinator = ServiceBayCoordinator(initial, scaffold=scaffold)
+    coordinator = ServiceBayCoordinator(initial, beta=MOMENTUM_BETA, scaffold=scaffold)
     checkpoints = [VehicleEdgeCheckpoint(c["id"], 0, _clone(initial),
                                          {k: torch.zeros_like(v) for k, v in initial.items()})
                    for c in clients]
@@ -214,8 +226,8 @@ def _run_federated(clients, test_x, test_y, *, seed, cycles, participation, meth
         for cid in selected:
             c, checkpoint = clients[cid], checkpoints[cid]
             tau = cycle - checkpoint.last_synced_round
-            old_local = _clone(checkpoint.model_weights)
-            trained = _train(checkpoint.model_weights, c["train_x"], c["train_y"],
+            sync_base = _clone(coordinator.global_weights)
+            trained = _train(sync_base, c["train_x"], c["train_y"],
                              seed=seed + cycle * 1000 + cid,
                              epochs=local_epochs, lr=1e-3,
                              loss=AsymmetricRULLoss(2.5, 0.5) if asym else None,
@@ -224,14 +236,8 @@ def _run_federated(clients, test_x, test_y, *, seed, cycles, participation, meth
                              server_control=coordinator.global_c if scaffold else None,
                              device=device)
             if scaffold:
-                steps_per_epoch = int(np.ceil(c["n"] / batch_size))
-                effective_lr = float(np.mean([
-                    local_cosine_learning_rate(1e-3, epoch, local_epochs)
-                    for epoch in range(local_epochs)
-                ]))
-                coordinator.update_scaffold(checkpoint, old_local, trained,
-                                            local_steps=local_epochs * steps_per_epoch,
-                                            learning_rate=effective_lr)
+                coordinator.update_scaffold(checkpoint, _scaffold_gradient(
+                    sync_base, c["train_x"], c["train_y"], batch_size=batch_size, device=device))
             checkpoint.local_training_budget += local_epochs * len(c["train_y"])
             updates.append((checkpoint, trained, c["n"]))
             visit_rows.append({"cycle": cycle, "vehicle_id": cid,
@@ -241,7 +247,7 @@ def _run_federated(clients, test_x, test_y, *, seed, cycles, participation, meth
         # FedAvg baseline uses the identical sparse schedule but no momentum/age decay.
         coordinator.aggregate(updates,
                               use_staleness=method != "fedavg_intermittent",
-                              use_momentum=method != "fedavg_intermittent")
+                              use_momentum=method not in ("fedavg_intermittent", "scaffold_service_bay"))
         for checkpoint, _, _ in updates:
             checkpoint.model_weights = _clone(coordinator.global_weights)
             checkpoint.last_synced_round = cycle
@@ -250,7 +256,7 @@ def _run_federated(clients, test_x, test_y, *, seed, cycles, participation, meth
         if personalized:
             for checkpoint, _, _ in updates:
                 c = clients[int(checkpoint.vehicle_id)]
-                checkpoint.model_weights = personalize_at_service_bay(
+                checkpoint.personal_weights = personalize_at_service_bay(
                     coordinator.global_weights, c["train_x"], c["train_y"],
                     seed=seed + cycle * 10000 + c["id"], epochs=personalization_epochs,
                     learning_rate=2.5e-4, batch_size=batch_size,
@@ -268,7 +274,9 @@ def _run_federated(clients, test_x, test_y, *, seed, cycles, participation, meth
     if personalized:
         # Evaluate each private model as it actually exists after its most recent
         # service visit. Offline customers are not given an extra sync here.
-        client_personal = {c["id"]: checkpoints[c["id"]].model_weights for c in clients}
+        client_personal = {c["id"]: (checkpoints[c["id"]].personal_weights
+                           if checkpoints[c["id"]].personal_weights is not None
+                           else checkpoints[c["id"]].model_weights) for c in clients}
         values = [_metric(c["val_y"], _predict(client_personal[c["id"]], c["val_x"], device)) for c in clients]
         result["personalized_customer_validation"] = {
             "mean_rmse": float(np.mean([v["rmse"] for v in values])),
@@ -286,11 +294,13 @@ def run_seed(train, test, ruls, profiles, *, dataset, k, participation, scheme, 
              cycles=20, local_epochs=3, personalization_epochs=2, batch_size=64, device="cpu"):
     partitions = partition_vehicles(list(profiles), k, scheme, profiles=profiles, seed=seed)
     assert_disjoint_partitions(partitions, profiles)
-    client_frames = [_subset_frame(train, partitions[i]) for i in range(k)]
+    sizes = train.groupby("unit").size()
+    splits = _split_client_units(partitions, set(sizes.index[sizes >= SEQ_LEN]), seed)
+    client_frames = [_subset_frame(train, train_units) for train_units, _ in splits.values()]
     local_stats = [compute_local_stats(frame.loc[:, USEFUL_SENSORS].to_numpy()) for frame in client_frames]
-    scaler = aggregate_federated_stats(local_stats, mode="zscore", sensors=USEFUL_SENSORS)
+    scaler = aggregate_federated_stats(local_stats, mode="minmax", clip_range=(0.0, 1.0), sensors=USEFUL_SENSORS)
     scaled_train, scaled_test = _scale_frame(train, scaler), _scale_frame(test, scaler)
-    clients = _partition_client_data(partitions, _unit_windows(scaled_train), seed)
+    clients = _partition_client_data(splits, _unit_windows(scaled_train))
     test_x, test_y = _official_test(scaled_test, ruls)
     schedule = _visit_schedule(k, participation, seed, cycles)
     visit_counts, per_vehicle_budget = _training_window_budgets(clients, schedule, local_epochs)
@@ -401,6 +411,7 @@ def run_seed(train, test, ruls, profiles, *, dataset, k, participation, scheme, 
         }
     return {"seed": seed, "partition": {str(cid): list(units) for cid, units in partitions.items()},
             "vehicles_disjoint": True, "normalization": {"aggregated_type": "LocalStats",
+            "mode": "minmax", "clip_range": [0.0, 1.0], "fit_on": "training_vehicles_only",
             "raw_sensor_rows_uploaded": 0}, "training_budget": {
                 "schedule_visit_count_by_vehicle": {str(cid): count for cid, count in visit_counts.items()},
                 "local_training_windows_by_vehicle": {
@@ -478,6 +489,7 @@ def run_benchmark(*, seeds: Sequence[int] = SEEDS, cycles: int = 20, local_epoch
     return {"benchmark": "service_bay_intermittent_connectivity_federated_learning",
             "seeds": list(seeds), "methods": list(METHODS), "configurations": configurations,
             "training": {"local_epochs_per_visit": local_epochs, "full_local_history": True,
+                         "batch_size": batch_size, "personalization_epochs": personalization_epochs,
                          "max_train_windows_per_client": None, "cosine_learning_rate": True,
                          "budget_matching": {
                              "unit": "training windows processed",
@@ -486,11 +498,13 @@ def run_benchmark(*, seeds: Sequence[int] = SEEDS, cycles: int = 20, local_epoch
                              "personalized_baselines_include_head_finetuning_windows": True,
                              "centralized_oracle_is_full_budget_upper_bound": True},
                          "device": str(device),
-                         "momentum_beta": 0.9, "staleness_gamma": 0.5,
+                         "momentum_beta": MOMENTUM_BETA, "server_lr": 1.0, "staleness_gamma": 0.5,
+                         "scaffold_control_option": "I",
+                         "scaffold_control_correction": SCAFFOLD_CONTROL_CORRECTION,
                          "asymmetric_loss": {"alpha_late": 2.5, "alpha_early": 0.5}},
             "privacy": {"raw_sensor_rows_uploaded": 0,
                         "normalization_server_input": "LocalStats sufficient statistics only"},
-            "staleness_protocol": "Each vehicle trains from its last synchronized checkpoint; tau is cycle minus last_synced_round; arriving stale deltas are applied to current server weights with age weighting, then the current global model is synced back."}
+            "staleness_protocol": "Each vehicle syncs to the current global model before training; tau is cycle minus last_synced_round; deltas are age weighted and the updated global model is synced back."}
 
 
 def main(argv=None):
@@ -500,7 +514,7 @@ def main(argv=None):
     parser.add_argument("--cycles", type=int, default=20)
     parser.add_argument("--local-epochs", type=int, default=3)
     parser.add_argument("--personalization-epochs", type=int, default=2)
-    parser.add_argument("--batch-size", type=int, default=4096)
+    parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--device", choices=("cpu", "xpu"), default="cpu")
     parser.add_argument("--configs", nargs="*", choices=["FD002-K10", "FD004-K10", "FD004-K20"])
     parser.add_argument("--schemes", nargs="+", choices=PARTITION_SCHEMES, default=list(PARTITION_SCHEMES))
