@@ -1,0 +1,6 @@
+# Additional, isolated experiment environment; CPU wheels are sufficient.
+torch==2.14.0
+numpy==2.5.3
+pandas==3.0.6
+scikit-learn==1.9.0
+h5py==3.16.0

@@ -314,11 +314,20 @@ class NCMAPSSAdapter:
         self.path = Path(path)
 
     def load(self, *, split: str = "dev", include_virtual: bool = False,
-             row_stride: int = 1, chunk_rows: int = 100_000) -> VehicleFleetDataset:
+             row_stride: int = 1, chunk_rows: int = 100_000,
+             cycle_mean: bool = False) -> VehicleFleetDataset:
+        """Optionally reduce ALL readings to post-flight means in bounded memory.
+
+        ``cycle_mean`` preserves flights and their labels across chunk boundaries;
+        it cannot be combined with striding. Inputs remain W + measured X_s.
+        This post-flight protocol cannot make within-flight predictions.
+        """
         if split not in ("dev", "test"):
             raise ValueError("split must be dev or test")
         _positive_integer(row_stride, "row_stride")
         _positive_integer(chunk_rows, "chunk_rows")
+        if cycle_mean and row_stride != 1:
+            raise ValueError("cycle_mean requires row_stride=1 to retain every reading")
         if not self.path.is_file():
             raise FileNotFoundError(f"Missing N-CMAPSS HDF5 file {self.path}. Download NASA repository item 17: {NCMAPSS_DOWNLOAD}; extract a .h5 file, then install h5py.")
         try:
@@ -363,11 +372,23 @@ class NCMAPSSAdapter:
                         or (frame.unit < 1).any() or (frame.unit % 1 != 0).any()):
                     raise ValueError("N-CMAPSS invalid unit/cycle/Fc/RUL values")
                 for unit, part in frame.groupby("unit", sort=False):
+                    if cycle_mean:
+                        if not np.isfinite(part.to_numpy()).all():
+                            raise ValueError("cycle means require finite source readings")
+                        part = part.copy()
+                        part["_readings"] = 1
+                        # Merge partial sums below, never average chunk means.
+                        part = part.groupby("cycle", as_index=False, sort=False).sum()
                     pieces.setdefault(int(unit), []).append(part)
         vehicles, metadata, test_ruls = {}, {}, {}
         for unit, parts in pieces.items():
             # Preserve file/sample order within repeated flight cycle numbers.
             frame = pd.concat(parts, ignore_index=True)
+            if cycle_mean:
+                frame = frame.groupby("cycle", as_index=False, sort=True).sum()
+                counts = frame.pop("_readings")
+                columns = [c for c in frame if c != "cycle"]
+                frame[columns] = frame[columns].div(counts, axis=0)
             if not frame.cycle.is_monotonic_increasing or frame.Fc.nunique() != 1:
                 raise ValueError(f"N-CMAPSS unit {unit}: cycles must be ordered and flight class constant")
             vehicle = f"{self.path.stem}-{split}-U{unit:03d}"
@@ -377,6 +398,7 @@ class NCMAPSSAdapter:
                                  "Fc": fc, "flight_class": {1: "short", 2: "medium", 3: "long"}[fc],
                                  "health_parameter_cols": names["T"], "virtual_cols": names["X_v"],
                                  "row_stride": row_stride, "rul_unit": "flight cycles"}
+            metadata[vehicle]["cycle_mean"] = cycle_mean
             if split == "test":
                 test_ruls[vehicle] = float(frame.rul.iloc[-1])
         features = names["W"] + names["X_s"] + (names["X_v"] if include_virtual else [])

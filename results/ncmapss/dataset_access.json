@@ -1,0 +1,125 @@
+{
+  "host": "eldemaster-ubuntu",
+  "checked_utc": "2026-12-04T13:29:05.208092+00:00",
+  "scope": "HTTP HEAD only; not full-download integrity validation",
+  "sources": {
+    "ncmapss_nasa": {
+      "url": "https://phm-datasets.s3.amazonaws.com/NASA/17.+Turbofan+Engine+Degradation+Simulation+Data+Set+2.zip",
+      "error": "HTTP Error 403: Forbidden"
+    },
+    "xjtu_sy_loader_mirror": {
+      "url": "https://kr0k0tsch.de/rul-datasets/XJTU-SY.zip",
+      "status": 200,
+      "bytes": "5448862369",
+      "final_url": "https://kr0k0tsch.de/rul-datasets/XJTU-SY.zip"
+    },
+    "nasa_randomized_battery_part4": {
+      "url": "https://zenodo.org/records/15277374/files/4.%20RW_Skewed_High_40C_DataSet_2Post.zip?download=1",
+      "status": 200,
+      "bytes": "59243451",
+      "final_url": "https://zenodo.org/records/15277374/files/4.%20RW_Skewed_High_40C_DataSet_2Post.zip?download=1"
+    },
+    "scania_training_readouts": {
+      "url": "https://api.researchdata.se/dataset/2024-34/3/file/data/train_operational_readouts.csv",
+      "status": 200,
+      "bytes": "1219209878",
+      "final_url": "https://scania.open.care.snd.se/downloads/public/2024-34/3/data/train_operational_readouts.csv"
+    },
+    "metropt3": {
+      "url": "https://archive.ics.uci.edu/static/public/791/metropt%2B3%2Bdataset.zip",
+      "status": 200,
+      "bytes": null,
+      "final_url": "https://archive.ics.uci.edu/static/public/791/metropt%2B3%2Bdataset.zip"
+    },
+    "calce_CS2_8": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_8.zip",
+      "status": 200,
+      "bytes": "4350594",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_8.zip"
+    },
+    "calce_CS2_21": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_21.zip",
+      "status": 200,
+      "bytes": "2685544",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_21.zip"
+    },
+    "calce_CS2_33": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_33.zip",
+      "status": 200,
+      "bytes": "45345047",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_33.zip"
+    },
+    "calce_CS2_34": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_34.zip",
+      "status": 200,
+      "bytes": "43836986",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_34.zip"
+    },
+    "calce_CS2_35": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_35.zip",
+      "status": 200,
+      "bytes": "37056519",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_35.zip"
+    },
+    "calce_CS2_36": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_36.zip",
+      "status": 200,
+      "bytes": "37881685",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_36.zip"
+    },
+    "calce_CS2_37": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_37.zip",
+      "status": 200,
+      "bytes": "41513048",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_37.zip"
+    },
+    "calce_CS2_38": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_38.zip",
+      "status": 200,
+      "bytes": "42811100",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_38.zip"
+    },
+    "calce_CS2_3": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_3.zip",
+      "status": 200,
+      "bytes": "235649043",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_3.zip"
+    },
+    "calce_CS2_9": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_9.zip",
+      "status": 200,
+      "bytes": "163176454",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_9.zip"
+    },
+    "calce_CS2_7": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_7.zip",
+      "status": 200,
+      "bytes": "21499912",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_7.zip"
+    },
+    "calce_CS2_5": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_5.zip",
+      "status": 200,
+      "bytes": "189240574",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_5.zip"
+    },
+    "calce_CS2_6": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_6.zip",
+      "status": 200,
+      "bytes": "154484386",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_6.zip"
+    },
+    "calce_CS2_24": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_24.zip",
+      "status": 200,
+      "bytes": "127488412",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_24.zip"
+    },
+    "calce_CS2_25": {
+      "url": "https://web.calce.umd.edu/batteries/data/CS2_25.zip",
+      "status": 200,
+      "bytes": "180497342",
+      "final_url": "https://web.calce.umd.edu/batteries/data/CS2_25.zip"
+    }
+  }
+}
