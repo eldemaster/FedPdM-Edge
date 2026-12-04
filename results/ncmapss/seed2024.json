@@ -1,0 +1,590 @@
+{
+  "dataset": "N-CMAPSS DS01..DS07",
+  "seed": 2024,
+  "quick": false,
+  "synthetic": false,
+  "protocol": {
+    "window": 30,
+    "rul_cap": 125,
+    "rul_unit": "flight cycles",
+    "aggregation": "all-reading post-flight mean; no striding",
+    "evaluation": "all 30-flight windows of official held-out units",
+    "clients": "DS01..DS07 subsets; complete disjoint source units",
+    "rounds": 5,
+    "local_epochs": 2,
+    "central_epochs": 10,
+    "local_only_epochs": 10,
+    "batch_size": 128,
+    "lr": 0.001,
+    "proximal_mu": 0.01,
+    "threads": 1,
+    "tuning": "none; unchanged reproduce.py hyperparameters",
+    "simulation": true,
+    "mtls": false,
+    "synthetic": false
+  },
+  "sources": {
+    "DS01": {
+      "filename": "N-CMAPSS_DS01-005.h5",
+      "bytes": 2873351432,
+      "sha256": "3abdcee2a3c8136e8880e5d43ac8cdf12ab9f7f3ab37145f23b24c11335afbed"
+    },
+    "DS02": {
+      "filename": "N-CMAPSS_DS02-006.h5",
+      "bytes": 2450472504,
+      "sha256": "47971a68b239ecb756833218a95d68ded6eb7e63ee84e86671c8b188de1ca765"
+    },
+    "DS03": {
+      "filename": "N-CMAPSS_DS03-012.h5",
+      "bytes": 3693395776,
+      "sha256": "f67cc4bd0cf927f09eb8e0198bd62c777e1c6213177cfc46d81cc43bba52c333"
+    },
+    "DS04": {
+      "filename": "N-CMAPSS_DS04.h5",
+      "bytes": 3752493952,
+      "sha256": "2b58cbb78497679fadafe0761203b2ae3b0e4e1193039dc34ca25f17ecaeb2e6"
+    },
+    "DS05": {
+      "filename": "N-CMAPSS_DS05.h5",
+      "bytes": 2599166216,
+      "sha256": "ef99ead42ac184503035895797c16e9a7e42554a08074aa760d0bba39db42e23"
+    },
+    "DS06": {
+      "filename": "N-CMAPSS_DS06.h5",
+      "bytes": 2549159720,
+      "sha256": "91ccf478b21dd6337cfa608f20b647ec04228d59cf4ee59be87fad5f08b17b20"
+    },
+    "DS07": {
+      "filename": "N-CMAPSS_DS07.h5",
+      "bytes": 2714714776,
+      "sha256": "2f88abc61a532d2e30a6e5ff100a511be4921484a6c7071bc8504e300da4d3bd"
+    }
+  },
+  "preparation": {
+    "clients": [
+      {
+        "DS01": {
+          "units": [
+            "N-CMAPSS_DS01-005-dev-U001",
+            "N-CMAPSS_DS01-005-dev-U002",
+            "N-CMAPSS_DS01-005-dev-U003",
+            "N-CMAPSS_DS01-005-dev-U004",
+            "N-CMAPSS_DS01-005-dev-U005",
+            "N-CMAPSS_DS01-005-dev-U006"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 379
+        },
+        "DS02": {
+          "units": [
+            "N-CMAPSS_DS02-006-dev-U002",
+            "N-CMAPSS_DS02-006-dev-U005",
+            "N-CMAPSS_DS02-006-dev-U010",
+            "N-CMAPSS_DS02-006-dev-U016",
+            "N-CMAPSS_DS02-006-dev-U018",
+            "N-CMAPSS_DS02-006-dev-U020"
+          ],
+          "flight_classes": [
+            3
+          ],
+          "windows": 272
+        },
+        "DS03": {
+          "units": [
+            "N-CMAPSS_DS03-012-dev-U001",
+            "N-CMAPSS_DS03-012-dev-U002",
+            "N-CMAPSS_DS03-012-dev-U003",
+            "N-CMAPSS_DS03-012-dev-U004",
+            "N-CMAPSS_DS03-012-dev-U005",
+            "N-CMAPSS_DS03-012-dev-U006",
+            "N-CMAPSS_DS03-012-dev-U007",
+            "N-CMAPSS_DS03-012-dev-U008",
+            "N-CMAPSS_DS03-012-dev-U009"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 402
+        },
+        "DS04": {
+          "units": [
+            "N-CMAPSS_DS04-dev-U001",
+            "N-CMAPSS_DS04-dev-U002",
+            "N-CMAPSS_DS04-dev-U003",
+            "N-CMAPSS_DS04-dev-U004",
+            "N-CMAPSS_DS04-dev-U005",
+            "N-CMAPSS_DS04-dev-U006"
+          ],
+          "flight_classes": [
+            2,
+            3
+          ],
+          "windows": 338
+        },
+        "DS05": {
+          "units": [
+            "N-CMAPSS_DS05-dev-U001",
+            "N-CMAPSS_DS05-dev-U002",
+            "N-CMAPSS_DS05-dev-U003",
+            "N-CMAPSS_DS05-dev-U004",
+            "N-CMAPSS_DS05-dev-U005",
+            "N-CMAPSS_DS05-dev-U006"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 317
+        },
+        "DS06": {
+          "units": [
+            "N-CMAPSS_DS06-dev-U001",
+            "N-CMAPSS_DS06-dev-U002",
+            "N-CMAPSS_DS06-dev-U003",
+            "N-CMAPSS_DS06-dev-U004",
+            "N-CMAPSS_DS06-dev-U005",
+            "N-CMAPSS_DS06-dev-U006"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 301
+        },
+        "DS07": {
+          "units": [
+            "N-CMAPSS_DS07-dev-U001",
+            "N-CMAPSS_DS07-dev-U002",
+            "N-CMAPSS_DS07-dev-U003",
+            "N-CMAPSS_DS07-dev-U004",
+            "N-CMAPSS_DS07-dev-U005",
+            "N-CMAPSS_DS07-dev-U006"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 294
+        }
+      },
+      {
+        "DS01": {
+          "units": [
+            "N-CMAPSS_DS01-005-test-U007",
+            "N-CMAPSS_DS01-005-test-U008",
+            "N-CMAPSS_DS01-005-test-U009",
+            "N-CMAPSS_DS01-005-test-U010"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 225
+        },
+        "DS02": {
+          "units": [
+            "N-CMAPSS_DS02-006-test-U011",
+            "N-CMAPSS_DS02-006-test-U014",
+            "N-CMAPSS_DS02-006-test-U015"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 115
+        },
+        "DS03": {
+          "units": [
+            "N-CMAPSS_DS03-012-test-U010",
+            "N-CMAPSS_DS03-012-test-U011",
+            "N-CMAPSS_DS03-012-test-U012",
+            "N-CMAPSS_DS03-012-test-U013",
+            "N-CMAPSS_DS03-012-test-U014",
+            "N-CMAPSS_DS03-012-test-U015"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 264
+        },
+        "DS04": {
+          "units": [
+            "N-CMAPSS_DS04-test-U007",
+            "N-CMAPSS_DS04-test-U008",
+            "N-CMAPSS_DS04-test-U009",
+            "N-CMAPSS_DS04-test-U010"
+          ],
+          "flight_classes": [
+            2,
+            3
+          ],
+          "windows": 228
+        },
+        "DS05": {
+          "units": [
+            "N-CMAPSS_DS05-test-U007",
+            "N-CMAPSS_DS05-test-U008",
+            "N-CMAPSS_DS05-test-U009",
+            "N-CMAPSS_DS05-test-U010"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 211
+        },
+        "DS06": {
+          "units": [
+            "N-CMAPSS_DS06-test-U007",
+            "N-CMAPSS_DS06-test-U008",
+            "N-CMAPSS_DS06-test-U009",
+            "N-CMAPSS_DS06-test-U010"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 206
+        },
+        "DS07": {
+          "units": [
+            "N-CMAPSS_DS07-test-U007",
+            "N-CMAPSS_DS07-test-U008",
+            "N-CMAPSS_DS07-test-U009",
+            "N-CMAPSS_DS07-test-U010"
+          ],
+          "flight_classes": [
+            1,
+            2,
+            3
+          ],
+          "windows": 228
+        }
+      }
+    ],
+    "scaler_min": {
+      "W:alt": 7366.343733333333,
+      "W:Mach": 0.3649273622977106,
+      "W:TRA": 46.61059859900121,
+      "W:T2": 458.86313768457995,
+      "X_s:T24": 542.1166988041042,
+      "X_s:T30": 1276.5025926554301,
+      "X_s:T48": 1532.6756016900945,
+      "X_s:T50": 1071.446263101138,
+      "X_s:P15": 9.366162649461948,
+      "X_s:P2": 7.014779616674757,
+      "X_s:P21": 9.508794567981676,
+      "X_s:P24": 11.863660664702603,
+      "X_s:Ps30": 180.62613976878498,
+      "X_s:P40": 183.5583772347066,
+      "X_s:P50": 6.793966632489109,
+      "X_s:Nf": 1811.6063552797573,
+      "X_s:Nc": 8045.890097648168,
+      "X_s:Wf": 1.9230188191378468
+    },
+    "scaler_span": {
+      "W:alt": 19077.28724874877,
+      "W:Mach": 0.3147312123152143,
+      "W:TRA": 29.901546689014694,
+      "W:T2": 51.933652063768875,
+      "X_s:T24": 46.130509761573535,
+      "X_s:T30": 94.22941866327847,
+      "X_s:T48": 194.51915273964187,
+      "X_s:T50": 118.5695758392767,
+      "X_s:P15": 6.519711005497038,
+      "X_s:P2": 5.697098837910791,
+      "X_s:P21": 6.618995944667043,
+      "X_s:P24": 7.408863482796782,
+      "X_s:Ps30": 100.83031292787547,
+      "X_s:P40": 103.08096097180152,
+      "X_s:P50": 6.170840246838326,
+      "X_s:Nf": 276.03450896920594,
+      "X_s:Nc": 377.4483702496045,
+      "X_s:Wf": 1.1413800036751378
+    }
+  },
+  "constant_baseline": {
+    "global": {
+      "prediction": 26.493268966674805,
+      "rmse": 16.338993072509766,
+      "nasa": 5332.8662109375,
+      "n": 1477
+    },
+    "clients": [
+      {
+        "prediction": 31.662269592285156,
+        "rmse": 16.966503143310547,
+        "nasa": 1029.951904296875,
+        "n": 225
+      },
+      {
+        "prediction": 23.055147171020508,
+        "rmse": 12.666056632995605,
+        "nasa": 271.8616027832031,
+        "n": 115
+      },
+      {
+        "prediction": 22.92288589477539,
+        "rmse": 14.978259086608887,
+        "nasa": 780.8650512695312,
+        "n": 264
+      },
+      {
+        "prediction": 28.934911727905273,
+        "rmse": 17.681814193725586,
+        "nasa": 990.5030517578125,
+        "n": 228
+      },
+      {
+        "prediction": 27.70662498474121,
+        "rmse": 16.22589111328125,
+        "nasa": 773.1082763671875,
+        "n": 211
+      },
+      {
+        "prediction": 25.88372039794922,
+        "rmse": 15.831231117248535,
+        "nasa": 686.662109375,
+        "n": 206
+      },
+      {
+        "prediction": 24.4013614654541,
+        "rmse": 17.572383880615234,
+        "nasa": 864.29833984375,
+        "n": 228
+      }
+    ]
+  },
+  "loading_seconds": 117.04165105521679,
+  "environment": {
+    "host": "eldemaster-ubuntu",
+    "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "torch": "2.14.0+cpu",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6"
+  },
+  "centralized": {
+    "global": {
+      "rmse": 16.457359313964844,
+      "nasa": 5773.7041015625
+    },
+    "clients": [
+      {
+        "rmse": 16.638595581054688,
+        "nasa": 866.4498901367188
+      },
+      {
+        "rmse": 14.312674522399902,
+        "nasa": 408.4041442871094
+      },
+      {
+        "rmse": 15.312981605529785,
+        "nasa": 953.819091796875
+      },
+      {
+        "rmse": 17.904508590698242,
+        "nasa": 945.08984375
+      },
+      {
+        "rmse": 16.158010482788086,
+        "nasa": 811.0768432617188
+      },
+      {
+        "rmse": 15.81810188293457,
+        "nasa": 774.3043212890625
+      },
+      {
+        "rmse": 17.839813232421875,
+        "nasa": 1014.5604248046875
+      }
+    ],
+    "round_seconds": [],
+    "elapsed_seconds": 0.6848590830340981
+  },
+  "local_only": {
+    "global": {
+      "rmse": 16.654502144089587,
+      "nasa": 6017.518961635338
+    },
+    "clients": [
+      {
+        "rmse": 16.941373825073242,
+        "nasa": 902.345458984375
+      },
+      {
+        "rmse": 16.44095230102539,
+        "nasa": 607.8265380859375
+      },
+      {
+        "rmse": 14.572871208190918,
+        "nasa": 758.7040405273438
+      },
+      {
+        "rmse": 17.86023712158203,
+        "nasa": 1024.05029296875
+      },
+      {
+        "rmse": 16.12557029724121,
+        "nasa": 787.349365234375
+      },
+      {
+        "rmse": 15.995401382446289,
+        "nasa": 827.0723266601562
+      },
+      {
+        "rmse": 18.4544620513916,
+        "nasa": 1110.1708984375
+      }
+    ],
+    "round_seconds": [],
+    "elapsed_seconds": 0.7261618059128523
+  },
+  "fedavg": {
+    "global": {
+      "rmse": 16.850343704223633,
+      "nasa": 6475.7001953125
+    },
+    "clients": [
+      {
+        "rmse": 17.1064510345459,
+        "nasa": 991.0523681640625
+      },
+      {
+        "rmse": 14.595778465270996,
+        "nasa": 444.77362060546875
+      },
+      {
+        "rmse": 15.675739288330078,
+        "nasa": 1067.6260986328125
+      },
+      {
+        "rmse": 17.930076599121094,
+        "nasa": 962.3956298828125
+      },
+      {
+        "rmse": 16.52373504638672,
+        "nasa": 929.4492797851562
+      },
+      {
+        "rmse": 16.24794578552246,
+        "nasa": 894.7449340820312
+      },
+      {
+        "rmse": 18.59832191467285,
+        "nasa": 1185.658203125
+      }
+    ],
+    "round_seconds": [
+      0.15066366270184517,
+      0.15316601749509573,
+      0.15058218780905008,
+      0.16388976108282804,
+      0.15490701515227556
+    ],
+    "elapsed_seconds": 0.7960813073441386
+  },
+  "fedprox": {
+    "global": {
+      "rmse": 16.85083770751953,
+      "nasa": 6477.396484375
+    },
+    "clients": [
+      {
+        "rmse": 17.107263565063477,
+        "nasa": 991.44970703125
+      },
+      {
+        "rmse": 14.596555709838867,
+        "nasa": 444.79583740234375
+      },
+      {
+        "rmse": 15.677908897399902,
+        "nasa": 1068.211669921875
+      },
+      {
+        "rmse": 17.92925262451172,
+        "nasa": 962.3987426757812
+      },
+      {
+        "rmse": 16.523841857910156,
+        "nasa": 929.647216796875
+      },
+      {
+        "rmse": 16.248594284057617,
+        "nasa": 895.0084228515625
+      },
+      {
+        "rmse": 18.59825897216797,
+        "nasa": 1185.8853759765625
+      }
+    ],
+    "round_seconds": [
+      0.16121420450508595,
+      0.17337096482515335,
+      0.171690683811903,
+      0.16386021859943867,
+      0.1597259072586894
+    ],
+    "elapsed_seconds": 0.8537405850365758
+  },
+  "federated_asymmetric": {
+    "global": {
+      "rmse": 16.53740882873535,
+      "nasa": 5660.06884765625
+    },
+    "clients": [
+      {
+        "rmse": 16.94802474975586,
+        "nasa": 870.4796142578125
+      },
+      {
+        "rmse": 13.281622886657715,
+        "nasa": 342.0704650878906
+      },
+      {
+        "rmse": 14.93508529663086,
+        "nasa": 879.07861328125
+      },
+      {
+        "rmse": 18.309797286987305,
+        "nasa": 956.580322265625
+      },
+      {
+        "rmse": 16.115894317626953,
+        "nasa": 783.843017578125
+      },
+      {
+        "rmse": 15.73271369934082,
+        "nasa": 744.1795654296875
+      },
+      {
+        "rmse": 18.48549461364746,
+        "nasa": 1083.8375244140625
+      }
+    ],
+    "round_seconds": [
+      0.15367649216204882,
+      0.15353198535740376,
+      0.15475936233997345,
+      0.1538356877863407,
+      0.15765506587922573
+    ],
+    "elapsed_seconds": 0.795106197707355
+  }
+}

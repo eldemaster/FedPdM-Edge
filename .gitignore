@@ -3,3 +3,5 @@ results/*.png
 *.npz
 *.png
 __pycache__/
+# External benchmark archives and extracted sensor recordings.
+/data/

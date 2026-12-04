@@ -1,0 +1,173 @@
+{
+  "scope": "Post-run source-label audit only; no retraining or tuning",
+  "subsets": {
+    "N-CMAPSS_DS01-005.h5": {
+      "dev": {
+        "source_readings": 4906636,
+        "flights": 553,
+        "units": 6,
+        "windows": 379,
+        "target_min": 0.0,
+        "target_max": 70.0,
+        "target_mean": 31.662269129287598,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      },
+      "test": {
+        "source_readings": 2735232,
+        "flights": 341,
+        "units": 4,
+        "windows": 225,
+        "target_min": 0.0,
+        "target_max": 60.0,
+        "target_mean": 27.79111111111111,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      }
+    },
+    "N-CMAPSS_DS02-006.h5": {
+      "dev": {
+        "source_readings": 5263447,
+        "flights": 446,
+        "units": 6,
+        "windows": 272,
+        "target_min": 0.0,
+        "target_max": 59.0,
+        "target_mean": 23.05514705882353,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      },
+      "test": {
+        "source_readings": 1253743,
+        "flights": 202,
+        "units": 3,
+        "windows": 115,
+        "target_min": 0.0,
+        "target_max": 46.0,
+        "target_mean": 19.295652173913044,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      }
+    },
+    "N-CMAPSS_DS03-012.h5": {
+      "dev": {
+        "source_readings": 5571277,
+        "flights": 663,
+        "units": 9,
+        "windows": 402,
+        "target_min": 0.0,
+        "target_max": 63.0,
+        "target_mean": 22.922885572139304,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      },
+      "test": {
+        "source_readings": 4251560,
+        "flights": 438,
+        "units": 6,
+        "windows": 264,
+        "target_min": 0.0,
+        "target_max": 63.0,
+        "target_mean": 22.83712121212121,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      }
+    },
+    "N-CMAPSS_DS04.h5": {
+      "dev": {
+        "source_readings": 6377452,
+        "flights": 512,
+        "units": 6,
+        "windows": 338,
+        "target_min": 0.0,
+        "target_max": 70.0,
+        "target_mean": 28.93491124260355,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      },
+      "test": {
+        "source_readings": 3602561,
+        "flights": 344,
+        "units": 4,
+        "windows": 228,
+        "target_min": 0.0,
+        "target_max": 69.0,
+        "target_mean": 28.74561403508772,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      }
+    },
+    "N-CMAPSS_DS05.h5": {
+      "dev": {
+        "source_readings": 4350606,
+        "flights": 491,
+        "units": 6,
+        "windows": 317,
+        "target_min": 0.0,
+        "target_max": 70.0,
+        "target_mean": 27.706624605678233,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      },
+      "test": {
+        "source_readings": 2562046,
+        "flights": 327,
+        "units": 4,
+        "windows": 211,
+        "target_min": 0.0,
+        "target_max": 61.0,
+        "target_mean": 26.488151658767773,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      }
+    },
+    "N-CMAPSS_DS06.h5": {
+      "dev": {
+        "source_readings": 4257209,
+        "flights": 475,
+        "units": 6,
+        "windows": 301,
+        "target_min": 0.0,
+        "target_max": 69.0,
+        "target_mean": 25.88372093023256,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      },
+      "test": {
+        "source_readings": 2522447,
+        "flights": 322,
+        "units": 4,
+        "windows": 206,
+        "target_min": 0.0,
+        "target_max": 61.0,
+        "target_mean": 25.844660194174757,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      }
+    },
+    "N-CMAPSS_DS07.h5": {
+      "dev": {
+        "source_readings": 4350176,
+        "flights": 468,
+        "units": 6,
+        "windows": 294,
+        "target_min": 0.0,
+        "target_max": 55.0,
+        "target_mean": 24.401360544217688,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      },
+      "test": {
+        "source_readings": 2869786,
+        "flights": 344,
+        "units": 4,
+        "windows": 228,
+        "target_min": 0.0,
+        "target_max": 66.0,
+        "target_mean": 28.38157894736842,
+        "targets_above_cap": 0,
+        "flights_with_nonconstant_labels": 0
+      }
+    }
+  }
+}
