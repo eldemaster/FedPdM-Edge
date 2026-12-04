@@ -91,3 +91,152 @@ Result FedAvg: RMSE 22.27 ± 0.44, NASA 6037 ± 1030. Train time/round: RPi1 12.
 - `final_benchmark.py --epochs 30` and `fed_sim.py --rounds 30` were running locally; not collected.
 - FD001 not re-run. FedProx not run on physical nodes. Early stopping by client val RMSE: no gain in sim (19.05 vs 19.27, from r15 history).
 - Old pre-fix results kept in `results/fd002/legacy_pre_fix/` (evaluated 253 of 259 engines).
+
+## N-CMAPSS seven-client benchmark
+
+Completed on **pcubuntu, 2026-12-04**. Selection and method:
+[dataset_selection.md](../docs/dataset_selection.md). N-CMAPSS is the primary
+research recommendation; XJTU-SY is the fallback. **The measured flight-mean CNN
+protocol does not establish a better replacement for C-MAPSS: a constant
+training-label-mean predictor beats every trained method on global RMSE.**
+
+The dataset choice, preprocessing and model code were committed in `c54a0e9`
+before model results were available. All five seeds (`42 100 2024 7 777`) and
+all five methods completed, without tuning or selecting seeds. Raw results are
+[`results/ncmapss/seed*.json`](ncmapss/seed42.json), with global and per-client
+mean/sample SD in [`summary.csv`](ncmapss/summary.csv). Source IDs, scaler values,
+file SHA-256s, method timings and every seed's environment are retained.
+
+| Method | Global RMSE, mean ± sample SD | NASA sum, mean ± sample SD |
+|---|---:|---:|
+| Training-label mean control (26.4933 cycles; no fitting) | **16.3390** | **5,332.9** |
+| Centralized | 16.4532 ± 0.1203 | 5,673.2 ± 375.5 |
+| Local-only | 18.1013 ± 1.3779 | 8,776.7 ± 3,275.1 |
+| FedAvg | 17.0024 ± 0.1432 | 6,494.8 ± 752.3 |
+| FedProx, mu=.01 | 17.0005 ± 0.1428 | 6,494.4 ± 752.3 |
+| FedAvg with asymmetric loss | 16.6838 ± 0.2701 | 5,525.7 ± 202.7 |
+
+The control is deterministic, so it has no seed SD. It uses only development
+window labels. Raw files also include separate per-client training-mean controls;
+these are distinct from applying the single global constant to every client.
+NASA score is the existing asymmetric exponential **sum over 1,477 test
+windows**; its raw magnitude is not comparable to a sum over 259 or 248 C-MAPSS
+endpoints. RMSE is in flight cycles.
+
+Per-client RMSE means over all five seeds (sample SDs and NASA scores are in CSV):
+
+| Client / source | Dev/test units | Train/test windows | Centralized | Local-only | FedAvg | FedProx | Asymmetric FL |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| DS01 | 6 / 4 | 379 / 225 | 16.658 | 19.325 | 17.305 | 17.303 | 17.182 |
+| DS02 | 6 / 3 | 272 / 115 | 14.101 | 18.610 | 14.430 | 14.431 | 12.834 |
+| DS03 | 9 / 6 | 402 / 264 | 15.206 | 14.953 | 15.677 | 15.676 | 14.833 |
+| DS04 | 6 / 4 | 338 / 228 | 18.022 | 19.539 | 18.248 | 18.245 | 18.785 |
+| DS05 | 6 / 4 | 317 / 211 | 16.135 | 18.067 | 16.677 | 16.675 | 16.247 |
+| DS06 | 6 / 4 | 301 / 206 | 15.769 | 17.279 | 16.361 | 16.359 | 15.798 |
+| DS07 | 6 / 4 | 294 / 228 | 17.917 | 18.930 | 18.804 | 18.802 | 18.727 |
+
+**Interpretation and comparison.** FedAvg reduces local-only mean RMSE by
+1.0989 cycles (6.07%), but DS03 suffers negative transfer and DS07 barely gains.
+FedProx is effectively tied with FedAvg. The asymmetric variant lowers the
+FedAvg NASA score and RMSE here, while remaining worse than the global constant
+on both metrics. Five seeds measure initialization/training variation; they do
+not establish statistical significance or independent-machine uncertainty.
+
+Archived IID C-MAPSS centralized / local-only / FedAvg means are
+22.12 / 23.35 / 23.33 on FD002 and 23.91 / 28.43 / 27.07 on FD004. Their model,
+optimizer, training budgets, RUL cap and seeds are retained, but this is **not a
+controlled dataset-only improvement**: N-CMAPSS uses seven source clients,
+disjoint official units, post-flight means and all held-out flight windows,
+whereas those C-MAPSS rows use two IID clients and one truncated endpoint per
+test engine. A post-run [source-label audit](ncmapss/label_audit.json) confirms
+that 30-flight windowing leaves targets only **0–70 on development and 0–69 on
+test**; the cap of 125 never activates. This narrower horizon and different
+physical unit explain why smaller absolute RMSE alone is misleading. The audit
+also finds labels constant within every flight, validating mean-label reduction.
+
+The trained models' failure to beat the constant means this preprocessing/model
+combination has not demonstrated useful incremental prognostic signal. Whole
+flight means discard transients and only 2,303 training windows from 45 units
+remain; either information loss, operating-condition confounding or insufficient
+optimization may contribute. These are hypotheses, not causes established by an
+ablation. No post-result tuning was performed. Keep the C-MAPSS baseline and
+retain this negative result; N-CMAPSS remains a candidate for a separately fixed
+within-flight/condition-aware study, not a validated accuracy upgrade.
+
+### Protocol, host and reproducibility
+
+This is the existing deterministic **PyTorch client-update simulation on the
+Ubuntu PC**, with 45 development and 29 disjoint test units. It is not a physical
+seven-node Flower/Pi run and does not measure mTLS, network traffic or service-bay
+scheduling. One subset is one client; all clients participate each round, and
+FedAvg weights by training window count. The official source split is preserved.
+The existing flexible Conv32/64–FC32 CNN consumes W + measured X_s (18 channels),
+30 complete flights per window. Virtual sensors, health parameters and metadata
+are excluded from inputs. Training-only min/max, clipping to [-5,5], inherited
+per-window sanitation, cap 125, Adam .001, batch 128, ten centralized/local-only
+epochs or five rounds × two local epochs are fixed for every method. All methods
+process the same total number of training-window presentations, with the
+archived optimizer-reset behavior. The hash-locked C-MAPSS runner is unchanged.
+
+[Host manifest](ncmapss/host.json): Intel Core Ultra 5 235U, 14 logical CPUs,
+32,297,576 KiB RAM; Linux x86_64 kernel 7.0.0-34-generic / glibc 2.39. Training
+uses **one PyTorch CPU thread**. Python 3.12.3, torch 2.14.0+cpu, NumPy 2.5.3,
+pandas 3.0.6, h5py 3.16.0, scikit-learn 1.9.0; complete package freeze retained.
+
+N-CMAPSS data are CC0 1.0 per the descriptor. NASA's listed S3 URL returned 403;
+the public mirror linked by the reference loader was used. Archive size
+15,840,929,269 bytes, SHA-256
+`2ecd6acae2cba46f0453eabd6906aed48197ecb2798c26221fb6c30cf3686257`.
+Every selected HDF5 member passed ZIP CRC verification. These checks identify
+our mirror copy; no authoritative original SHA-256 was available. Only small
+metrics/manifests are committed, with no raw data or weights.
+
+Exact setup/launch commands (run from an isolated checkout on pcubuntu):
+
+```bash
+# Host: eldemaster@100.90.243.105, reached over Tailscale.
+# Code was synced with rsync -rtvz --no-links, excluding .git,
+# .agent-office, .agents, .codex, .aws, results, venv, .venv,
+# __pycache__, *.pem, *.key and *.crt to ~/fedpdm-dataset-study/.
+cd ~/fedpdm-dataset-study
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install h5py pytest gdown
+.venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+  torch==2.14.0 numpy==2.5.3 pandas==3.0.6 scikit-learn==1.9.0
+mkdir -p data
+nohup .venv/bin/gdown 1X9pHm2E3U0bZZbXIhJubVGSL3rtzqFkn \
+  -O data/ncmapss.zip > download.log 2>&1 < /dev/null &
+nohup bash experiments/run_ncmapss_study.sh > study.log 2>&1 < /dev/null &
+# Wrapper waits for completed download, hashes/extracts DS01..DS07, then runs:
+.venv/bin/python -u experiments/ncmapss_benchmark.py \
+  --data data/ncmapss --out results/ncmapss
+# Post-run, read-only label audit, with no retraining:
+.venv/bin/python experiments/ncmapss_label_audit.py --data data/ncmapss
+```
+
+The benchmark command above describes the wrapper's execution; do not launch a
+second copy while that wrapper is running. The pinned analysis dependencies are
+also in `experiments/requirements-ncmapss.txt`; this run's venv inherited distro
+packages through `--system-site-packages`, as recorded in the freeze.
+
+Download took about 15 min 13 s. Archive hashing/extraction took **89.93 s**.
+The complete benchmark took **140 s wall time**, including **117.04 s** of
+HDF5 loading, file hashing and window preparation. Cumulative method seconds
+across five seeds: centralized **4.53**, local-only **3.68**, FedAvg **3.91**,
+FedProx **4.20**, asymmetric FL **4.01**. Individual timings and federated round
+times are in raw JSON; [timing.json](ncmapss/timing.json) records wrapper wall time.
+
+Verification used a temporary local Python 3.12.15 environment (torch 2.15.0,
+NumPy 2.5.5, pandas 3.1.2, h5py 3.16.0, pytest 9.2.0). The complete suite passed
+**165 tests, 8 skipped**, with the available C-MAPSS archive; the final focused
+adapter/model tests passed, and the synthetic local smoke completed all methods.
+The remote focused adapter suite passed **16 tests, 1 skipped** without C-MAPSS.
+Preflight preserved canonical runner/summary/paper hashes and reported PASS.
+
+```bash
+CMAPSS_ZIP=/Users/eldemaster/orchestrator/CMAPSSData.zip OMP_NUM_THREADS=1 \
+  /private/tmp/byte-dataset-env/bin/python -m pytest -q
+/private/tmp/byte-dataset-env/bin/python experiments/ncmapss_benchmark.py \
+  --quick --out /private/tmp/byte-ncmapss-smoke-final2
+/private/tmp/byte-dataset-env/bin/python scripts/preflight_check.py --skip-unittest
+```

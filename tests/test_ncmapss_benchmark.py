@@ -63,9 +63,11 @@ class NCMAPSSBenchmarkTests(unittest.TestCase):
         torch.manual_seed(7)
         default = CNN()
         torch.manual_seed(7)
-        explicit = CNN()
+        explicit = build_flexible_cnn(17, 30)
         for a, b in zip(default.parameters(), explicit.parameters()):
             torch.testing.assert_close(a, b)
+        sample = torch.randn(2, 30, 17)
+        torch.testing.assert_close(default(sample), explicit(sample))
         model = build_flexible_cnn(18, 30)
         output = model(torch.zeros(2, 30, 18))
         self.assertEqual(output.shape, (2,))

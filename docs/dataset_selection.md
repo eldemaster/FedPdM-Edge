@@ -6,6 +6,11 @@ a promise of better prediction or a claim that changing datasets improves an
 algorithm. Measured results and the exact protocol are in
 [the experiment record](../results/EXPERIMENTS.md#n-cmapss-seven-client-benchmark).
 
+**Measured follow-up:** the fixed flight-mean CNN does not beat a constant
+training-label-mean control (FedAvg 17.00 RMSE versus constant 16.34). N-CMAPSS
+has not been validated as an accuracy upgrade. Retain the C-MAPSS baseline;
+see the linked experiment record for every seed and the narrower RUL horizon.
+
 ## What was already merged
 
 This work starts from master `8ecde9c`, including the vehicle dataset evaluation
@@ -49,7 +54,7 @@ stay outside git under `~/fedpdm-dataset-study/data` on pcubuntu.
 
 | Dataset | Verified public source / download | Terms | Storage and pcubuntu access |
 |---|---|---|---|
-| N-CMAPSS | [NASA item 17](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/); [listed ZIP](https://phm-datasets.s3.amazonaws.com/NASA/17.+Turbofan+Engine+Degradation+Simulation+Data+Set+2.zip); [reference-loader mirror](https://github.com/mohyunho/N-CMAPSS_DL) | Dataset **CC0 1.0**, explicitly stated in the [authors' descriptor](https://www.mdpi.com/2306-5729/6/1/5); article license is separate. Cite Arias Chao et al. (2021). | Listed S3 ZIP returns **403**. Reference README links a public [Drive folder](https://drive.google.com/drive/folders/1HtnDBGhMoAe53hl3t1XeCO9Z8IKd3-Q-), containing `17. Turbofan Engine Degradation Simulation Data Set-2/data_set.zip`, file ID `1X9pHm2E3U0bZZbXIhJubVGSL3rtzqFkn`. Approximately 15.8 GB download; exact bytes/SHA-256 and extracted file sizes are in `host.json` and raw runs. This mirror is third party; no authoritative original SHA-256 was available for comparison. |
+| N-CMAPSS | [NASA item 17](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/); [listed ZIP](https://phm-datasets.s3.amazonaws.com/NASA/17.+Turbofan+Engine+Degradation+Simulation+Data+Set+2.zip); [reference-loader mirror](https://github.com/mohyunho/N-CMAPSS_DL) | Dataset **CC0 1.0**, explicitly stated in the [authors' descriptor](https://www.mdpi.com/2306-5729/6/1/5); article license is separate. Cite Arias Chao et al. (2021). | Listed S3 ZIP returns **403**. Reference README links a public [Drive folder](https://drive.google.com/drive/folders/1HtnDBGhMoAe53hl3t1XeCO9Z8IKd3-Q-), containing `17. Turbofan Engine Degradation Simulation Data Set-2/data_set.zip`, file ID `1X9pHm2E3U0bZZbXIhJubVGSL3rtzqFkn`. **15,840,929,269 bytes** downloaded; the seven selected HDF5 files occupy **20,632,754,376 bytes**. SHA-256 and individual file sizes are in `host.json` and raw runs. This mirror is third party; no authoritative original SHA-256 was available for comparison. |
 | XJTU-SY | [Provider description and original download links](https://biaowang.tech/xjtu-sy-bearing-datasets/); [maintained reader documenting its mirror](https://github.com/tilman151/rul-datasets/blob/master/rul_datasets/reader/xjtu_sy.py); [mirror ZIP](https://kr0k0tsch.de/rul-datasets/XJTU-SY.zip) | Provider explicitly permits prognostic validation and requests Wang et al. (2020) citation. No standardized CC/SPDX license is stated there; do not infer one from a reader's software license. | Mirror HEAD **200**, **5,448,862,369 bytes**. Original links include Drive, Dropbox, MediaFire, MEGA and Baidu; the reader's mirror is convenient for unattended fetching but not a provider checksum. |
 | NASA randomized batteries | [NASA item 11](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/); NASA-authored [Zenodo release, DOI 10.5281/zenodo.15277374](https://zenodo.org/records/15277374) | **CC BY 4.0** on this release. Cite Bole, Kulkarni and Daigle (2014), retain version attribution. | Seven ZIPs, catalogue total **1.1 GB**. Representative [part 4 ZIP](https://zenodo.org/records/15277374/files/4.%20RW_Skewed_High_40C_DataSet_2Post.zip?download=1): **59,243,451 bytes**, HEAD **200** from pcubuntu. Other files are listed with sizes and MD5s on the record. |
 | CALCE CS2 | [Provider, CS2 experiment descriptions and 15 per-cell archives](https://calce.umd.edu/battery-data); e.g. [CS2_8.zip](https://web.calce.umd.edu/batteries/data/CS2_8.zip) | Provider offers open research access and requests the corresponding CALCE citations; no standardized redistribution license is stated on the page. | CS2_8 is **4,350,594 bytes**, HEAD **200**. All 15 listed CS2 archives returned HEAD **200**, totaling **1,327,516,646 bytes**; per-cell sizes are recorded. XLS/TXT parsing and heterogeneous cycle semantics remain work. |
@@ -81,6 +86,8 @@ RUL baseline. See the [NASA repository descriptions](https://www.nasa.gov/intell
   No row stride, endpoint loss, or within-flight labels as features. The four W
   conditions and fourteen measured X_s channels enter the existing flexible CNN;
   virtual sensors, health parameters, unit/cycle IDs and health-state flags do not.
+  This is 22,369 parameters / 89,476 float32 weight bytes and a 2,160-byte
+  input window; these calculated sizes are not Raspberry Pi RAM/latency measurements.
 - Post-flight prediction uses the last **30 complete flights**. Fit global
   min/max on development telemetry only, clip transformed values to [-5,5],
   then use the existing fleet window/sanitizer path. Constant channels inherit
